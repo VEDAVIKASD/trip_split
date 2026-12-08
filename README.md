@@ -11,7 +11,7 @@
 
 In the supplied Supabase project, anonymous authentication is already enabled. Run the complete SQL file **supabase/migrations/001_tripsplit.sql** once in the SQL Editor on a fresh TripSplit schema. It executes in a transaction. The public API reported PGRST205 for public.trips before dashboard setup. If a previous TripSplit schema is already installed, do not rerun this fresh-install script over it. The hosted shared workspace includes your public client configuration; no administrative credentials are needed by the app.
 
-For local connected development, copy .env.example to .env.local, then run npm ci and npm run dev. On Vercel use the same two public environment variables and rebuild. To build the portable local and hosted connected HTML editions run npm run standalone and node --env-file=.env.example scripts/standalone.mjs --shared respectively.
+For local connected development, copy .env.example to .env.local, fill in both Supabase values, then run npm ci and npm run dev. On Vercel use the same two public environment variables and rebuild. To build the portable local and hosted connected HTML editions run npm run standalone and node --env-file=.env.local scripts/standalone.mjs --shared respectively.
 
 **Evaluator sequence.** Launch the demo, check the ₹12,600 ledger, open an expense’s allocation details and “Why am I paying this?”, inspect Neha on the Members timeline, then change a fixed booking in Simulator. Switch back to Expenses to see the saved ledger is untouched. Open Settlement, record part of one recommendation, inspect the statement, print the report and reverse the payment if needed.
 
@@ -127,7 +127,7 @@ Map data and tiles © OpenStreetMap contributors (https://www.openstreetmap.org/
 
 Run `supabase/migrations/002_location_participation_and_parity.sql` once in the Supabase SQL Editor after the original migration. It preserves existing records and RLS. Shared trip creation and route editing work with the original migration. Shared changes to participation, former-member settlement and rejoin require the incremental migration.
 
-Location search uses Photon and the map uses Leaflet with OpenStreetMap tiles. Small demos can use the default Photon endpoint. Set `NEXT_PUBLIC_PHOTON_URL` to a compatible Photon instance for sustained usage. Users can drop a pin or enter coordinates if search is unavailable. Lines between stops are schematic. Run `npm run build` for Next.js, `npm run standalone` for the local HTML, and `node --env-file=.env.example scripts/standalone.mjs --shared` for shared HTML.
+Location search uses Photon and the map uses Leaflet with OpenStreetMap tiles. Small demos can use the default Photon endpoint. Set `NEXT_PUBLIC_PHOTON_URL` to a compatible Photon instance for sustained usage. Users can drop a pin or enter coordinates if search is unavailable. Lines between stops are schematic. Run `npm run build` for Next.js, `npm run standalone` for the local HTML, and `node --env-file=.env.local scripts/standalone.mjs --shared` for shared HTML.
 
 | Feature | Rajasthan demo | Real trip |
 |---|---|---|
