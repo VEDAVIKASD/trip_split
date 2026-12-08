@@ -135,6 +135,7 @@ try {
       await label(k).fill(v);
     await btn("Create trip").click();
     await page.getByRole("heading", { name: "Coastal weekend" }).waitFor();
+    await page.getByRole("button", { name: "Close dialog" }).click();
     await link("Members").click();
     const code = await page.locator(".code").textContent();
     await btn("← My trips").click();

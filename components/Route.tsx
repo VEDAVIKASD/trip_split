@@ -24,16 +24,7 @@ import {
   money,
 } from "../lib/domain";
 import { Form, Field } from "./common";
-const transportIcons = {
-  "Car or cab": Car,
-  Train: TrainFront,
-  Flight: Plane,
-  Bus,
-  Bike,
-  "Bike or two-wheeler": Bike,
-  Walking: Footprints,
-  Unconfigured: Road,
-};
+import TravelModes, { transportIcons } from "./TravelModes";
 export type Actions = {
   t: Trip;
   actor: string;
@@ -192,11 +183,13 @@ export default function Route({
             {
               key: "before",
               label: t.stops[index - 1].name + " → New stop",
+              travel: true,
               options: [...modes],
             },
             {
               key: "after",
               label: "New stop → " + t.stops[index].name,
+              travel: true,
               options: [...modes],
             },
           ]
@@ -218,7 +211,7 @@ export default function Route({
       <Form
         fields={fields.map((f) => ({
           ...f,
-          value: String(def[f.key as keyof Stop] ?? ""),
+          value: String(def[f.key as keyof Stop] ?? f.options?.[0] ?? ""),
         }))}
         onSave={(v) =>
           edit(s ? "Edited stop" : "Added stop", (d) => {
@@ -393,17 +386,16 @@ export default function Route({
                       {s.name} → {t.stops[i + 1].name}
                     </strong>
                     {!locked && (
-                      <select
-                        aria-label={
+                      <TravelModes
+                        label={
                           "Travel mode: " +
                           s.name +
                           " to " +
                           t.stops[i + 1].name
                         }
                         value={t.legs[i].mode}
-                        onChange={(ev) => {
-                          const expected = t.legs[i],
-                            mode = ev.target.value as (typeof modes)[number];
+                        change={(mode) => {
+                          const expected = t.legs[i];
                           void edit("Changed travel mode", (d) => {
                             const leg = d.legs.find(
                               (x) =>
@@ -418,15 +410,7 @@ export default function Route({
                             leg.mode = mode;
                           });
                         }}
-                      >
-                        {modes.map((mode) => (
-                          <option key={mode} value={mode}>
-                            {mode === "Unconfigured"
-                              ? "Select travel mode"
-                              : mode}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     )}
                     <b>
                       {(() => {
@@ -447,6 +431,7 @@ export default function Route({
                                   {
                                     key: "mode",
                                     label: "Travel mode",
+                                    travel: true,
                                     options: [...modes],
                                     value: l.mode,
                                   },

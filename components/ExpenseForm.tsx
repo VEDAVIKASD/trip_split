@@ -150,18 +150,22 @@ export default function ExpenseForm({
             }}
           />
         </label>
-        <label>
-          Category
-          <select
-            aria-label="Category"
-            name="category"
-            defaultValue={e?.category}
-          >
+        <fieldset>
+          <legend>Category</legend>
+          <div className="category-options">
             {cats.map((c) => (
-              <option key={c}>{c}</option>
+              <label key={c}>
+                <input
+                  type="radio"
+                  name="category"
+                  value={c}
+                  defaultChecked={c === (e?.category ?? cats[0])}
+                />
+                {c}
+              </label>
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
         <label>
           Cost type
           <select aria-label="Cost type" name="kind" defaultValue={e?.kind}>

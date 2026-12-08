@@ -2,12 +2,14 @@ import LocationPicker, { type Place } from "./LocationPicker";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
+import TravelModes from "./TravelModes";
 export type Values = Record<string, string>;
 export type Field = {
   key: string;
   label: string;
   type?: string;
   options?: string[];
+  travel?: boolean;
   value?: string;
   optional?: boolean;
   place?: Place;
@@ -55,6 +57,15 @@ export function Form({
                 setValue(f.key + "Place", place ? JSON.stringify(place) : "");
               }}
             />
+          ) : f.travel ? (
+            <fieldset key={f.key}>
+              <legend>{f.label}</legend>
+              <TravelModes
+                label={f.label}
+                value={watch(f.key)}
+                change={(mode) => setValue(f.key, mode, { shouldDirty: true })}
+              />
+            </fieldset>
           ) : (
             <label key={f.key}>
               {f.label}

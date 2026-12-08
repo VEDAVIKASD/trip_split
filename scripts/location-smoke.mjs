@@ -63,32 +63,49 @@ try {
   }))
     await page.getByLabel(n, { exact: true }).fill(v);
   await page
-    .getByLabel("Origin → Travel mode → Destination")
-    .selectOption("Train");
+    .getByRole("group", { name: "Origin → Travel mode → Destination" })
+    .getByRole("button", { name: "Train", exact: true })
+    .click();
   await button("Create trip").click();
+  await button("Close dialog").click();
   await page
     .locator(".rail")
     .getByRole("button", { name: /Itinerary$/ })
     .click();
   await page.locator(".leaflet-marker-icon").nth(1).waitFor();
   assert.equal(
-    await page.getByLabel("Travel mode: Delhi to Jaipur").inputValue(),
+    await page
+      .getByRole("group", { name: "Travel mode: Delhi to Jaipur" })
+      .getByRole("button", { pressed: true })
+      .getAttribute("aria-label"),
     "Train",
   );
   await button("Insert stop here").click();
   await place("Location name", "Ajmer");
-  await page.getByLabel("Delhi → New stop").selectOption("Bus");
-  await page.getByLabel("New stop → Jaipur").selectOption("Walking");
+  await page
+    .getByRole("group", { name: "Delhi → New stop" })
+    .getByRole("button", { name: "Bus", exact: true })
+    .click();
+  await page
+    .getByRole("group", { name: "New stop → Jaipur" })
+    .getByRole("button", { name: "Walking", exact: true })
+    .click();
   await button("Save changes").click();
   await page.locator(".leaflet-marker-icon").nth(2).waitFor();
   await page.reload();
   await page.locator(".leaflet-marker-icon").nth(2).waitFor();
   assert.equal(
-    await page.getByLabel("Travel mode: Delhi to Ajmer").inputValue(),
+    await page
+      .getByRole("group", { name: "Travel mode: Delhi to Ajmer" })
+      .getByRole("button", { pressed: true })
+      .getAttribute("aria-label"),
     "Bus",
   );
   assert.equal(
-    await page.getByLabel("Travel mode: Ajmer to Jaipur").inputValue(),
+    await page
+      .getByRole("group", { name: "Travel mode: Ajmer to Jaipur" })
+      .getByRole("button", { pressed: true })
+      .getAttribute("aria-label"),
     "Walking",
   );
   console.log(

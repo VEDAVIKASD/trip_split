@@ -5,6 +5,8 @@ import { applyPlace, stopPlace } from "./common";
 import { modes } from "../lib/domain";
 import { zonedLocal, zonedIso } from "./common";
 import { Statement, Flow, Timeline, Simulator } from "./Finance";
+import Invite from "./Invite";
+import { usePaymentHandles, UpiForm } from "./PaymentHandles";
 import Landing from "./landing/Landing";
 import { officialDemo, reversePayment } from "../lib/domain";
 import { primaryPlan } from "../lib/contributions";
@@ -191,6 +193,10 @@ export default function App() {
   function goTrip(t: Trip, tab = "overview") {
     nav("/trip/" + t.id + "/" + tab);
   }
+  const upi = usePaymentHandles(
+    t?.id ?? "",
+    section === "Members" || section === "Settlement",
+  );
   const actor = connected
       ? t
         ? remoteActor(t.id)
@@ -472,6 +478,7 @@ export default function App() {
       t?.members.find((m) => m.id === id)?.name ?? "Unknown",
     cash = (n: number) => money(n, t!.currency),
     rows = t ? balances(t) : [],
+    personalBalance = rows.find((r) => r.id === actor)?.outstanding ?? 0,
     plan = settlement(rows),
     total = t?.expenses.reduce((s, e) => s + e.amount, 0) ?? 0;
   function expense(e?: Expense, initial?: { stop: string; title: string }) {
@@ -948,6 +955,7 @@ export default function App() {
                 {
                   key: "firstMode",
                   label: "Origin → Travel mode → Destination",
+                  travel: true,
                   options: [...modes],
                 },
                 { key: "owner", label: "Administrator name" },
@@ -974,10 +982,11 @@ export default function App() {
                   x.description = v.description;
                   x.zone = v.zone;
                   x.budget = v.budget ? units(v.budget, x.currency) : null;
-                  await repo.create(x);
+                  const saved = await repo.create(x);
                   await refresh();
                   document.querySelector("form")?.removeAttribute("data-dirty");
-                  goTrip(x);
+                  goTrip(saved);
+                  open("Invite your travellers", <Invite trip={saved} />);
                 })
               }
             />
@@ -1034,10 +1043,12 @@ export default function App() {
                 Trip spending <b>{cash(total)}</b>
               </span>
               <span>
-                Your outstanding{" "}
-                <b>
-                  {cash(rows.find((r) => r.id === actor)?.outstanding ?? 0)}
-                </b>
+                {personalBalance > 0
+                  ? "You receive"
+                  : personalBalance < 0
+                    ? "You owe"
+                    : "Your balance"}{" "}
+                <b>{cash(Math.abs(personalBalance))}</b>
               </span>
               <span>{plan.plan.length} transfers left</span>
               <span>
@@ -1240,77 +1251,6 @@ export default function App() {
                     <button onClick={() => manage()}>Add member</button>
                   )}
                 </div>
-                {participationCard()}
-                <article>
-                  <b>Invite code</b>
-                  <p className="code">{t.invite}</p>
-                  <button
-                    onClick={() =>
-                      run(async () => {
-                        const url = new URL(location.href);
-                        if (
-                          location.protocol === "file:" ||
-                          document.documentElement.dataset.portable === "true"
-                        )
-                          url.hash = "/join/" + t.invite;
-                        else {
-                          url.pathname = "/join/" + t.invite;
-                          url.hash = "";
-                        }
-                        await navigator.clipboard.writeText(url.href);
-                        tell("Invite link copied");
-                      })
-                    }
-                  >
-                    Copy invite link
-                  </button>
-                  <p>
-                    {connected
-                      ? "Share this link with your group."
-                      : "Invitations work in this browser’s local workspace."}
-                  </p>
-                </article>
-                {!connected && (
-                  <details>
-                    <summary>Demo expense-date simulator</summary>
-                    <label>
-                      Default date for new expenses · {t.zone}
-                      <input
-                        type="datetime-local"
-                        value={simDate}
-                        onChange={(e) => {
-                          simulateDate(e.target.value);
-                          sessionStorage.setItem("sim." + t.id, e.target.value);
-                        }}
-                      />
-                    </label>
-                    <button
-                      onClick={() => {
-                        simulateDate("");
-                        sessionStorage.removeItem("sim." + t.id);
-                      }}
-                    >
-                      Use current time
-                    </button>
-                  </details>
-                )}
-                <details>
-                  <summary>Participation timeline</summary>
-                  {t.members
-                    .flatMap((m) => [
-                      { at: m.joined, text: m.name + " joined" },
-                      ...(m.left
-                        ? [{ at: m.left, text: m.name + " left" }]
-                        : []),
-                    ])
-                    .sort((a, b) => a.at.localeCompare(b.at))
-                    .map((v, i) => (
-                      <p key={i}>
-                        {zonedLocal(v.at, t.zone).replace("T", " ")} · {v.text}
-                      </p>
-                    ))}
-                </details>
-                <Timeline t={t} />
                 {[false, true].map((inactive) => (
                   <section key={String(inactive)}>
                     <h3>{inactive ? "Inactive" : "Active"} members</h3>
@@ -1319,8 +1259,24 @@ export default function App() {
                       .map((m) => (
                         <article key={m.id}>
                           <div className="row">
-                            <b>{m.name}</b>
-                            <span>{m.role}</span>
+                            <b className="person-name">
+                              <span
+                                aria-hidden="true"
+                                className="person-initial"
+                              >
+                                {m.name.trim().slice(0, 1)}
+                              </span>
+                              {m.name}
+                              {m.id === actor ? " · You" : ""}
+                            </b>
+                            <span>
+                              {m.role} ·{" "}
+                              {cash(
+                                rows.find((r) => r.id === m.id)?.outstanding ??
+                                  0,
+                              )}{" "}
+                              net
+                            </span>
                           </div>
                           <small>
                             Joined{" "}
@@ -1328,7 +1284,7 @@ export default function App() {
                               timeZone: t!.zone,
                             })}
                             {m.left
-                              ? " · Left " +
+                              ? (inactive ? " · Left " : " · Leaves ") +
                                 new Date(m.left).toLocaleString(undefined, {
                                   timeZone: t!.zone,
                                 })
@@ -1377,6 +1333,64 @@ export default function App() {
                       ))}
                   </section>
                 ))}
+                <Invite trip={t} />
+                {t.currency === "INR" &&
+                  actor &&
+                  (upi.values ? (
+                    <UpiForm
+                      key={actor + (upi.values[actor] || "")}
+                      value={upi.values[actor] || ""}
+                      save={(value) =>
+                        upi.save(actor, upi.values?.[actor] || "", value)
+                      }
+                    />
+                  ) : (
+                    <small role="status">
+                      {upi.problem || "Loading payment details…"}
+                    </small>
+                  ))}
+                {participationCard()}
+                {!connected && (
+                  <details>
+                    <summary>Demo expense-date simulator</summary>
+                    <label>
+                      Default date for new expenses · {t.zone}
+                      <input
+                        type="datetime-local"
+                        value={simDate}
+                        onChange={(e) => {
+                          simulateDate(e.target.value);
+                          sessionStorage.setItem("sim." + t.id, e.target.value);
+                        }}
+                      />
+                    </label>
+                    <button
+                      onClick={() => {
+                        simulateDate("");
+                        sessionStorage.removeItem("sim." + t.id);
+                      }}
+                    >
+                      Use current time
+                    </button>
+                  </details>
+                )}
+                <details>
+                  <summary>Participation timeline</summary>
+                  {t.members
+                    .flatMap((m) => [
+                      { at: m.joined, text: m.name + " joined" },
+                      ...(m.left
+                        ? [{ at: m.left, text: m.name + " left" }]
+                        : []),
+                    ])
+                    .sort((a, b) => a.at.localeCompare(b.at))
+                    .map((v, i) => (
+                      <p key={i}>
+                        {zonedLocal(v.at, t.zone).replace("T", " ")} · {v.text}
+                      </p>
+                    ))}
+                </details>
+                <Timeline t={t} />
               </>
             )}
             {section === "Expenses" && (
@@ -1606,6 +1620,23 @@ export default function App() {
                     <span>
                       {who(p.from)} → {who(p.to)} <b>{cash(p.amount)}</b>
                     </span>
+                    {t.currency === "INR" &&
+                      actor === p.from &&
+                      upi.values?.[p.to] && (
+                        <a
+                          href={
+                            "upi://pay?" +
+                            new URLSearchParams({
+                              pa: upi.values[p.to],
+                              pn: who(p.to),
+                              am: decimal(p.amount, "INR"),
+                              cu: "INR",
+                            }).toString()
+                          }
+                        >
+                          Pay {who(p.to)} via UPI
+                        </a>
+                      )}
                     {(actor === p.from ||
                       (admin && (!member?.left || member.left >= now()))) && (
                       <button

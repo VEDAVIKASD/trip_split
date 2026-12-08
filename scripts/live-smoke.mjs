@@ -29,6 +29,7 @@ try {
   }))
     await a.getByLabel(key, { exact: true }).fill(value);
   await button(a, "Create trip").click();
+  await a.getByRole("button", { name: "Close dialog" }).click();
   await tab(a, "Members").click();
   const code = await a.locator(".code").innerText();
   await button(b, "My trips").click();

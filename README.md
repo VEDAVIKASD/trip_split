@@ -139,3 +139,9 @@ Location search uses Photon and the map uses Leaflet with OpenStreetMap tiles. S
 | Onboarding | Guided fictional itinerary. | Overview checklist derives completion from saved trip data. |
 
 Browser acceptance smoke uses `CHROME_PATH=/path/to/chromium node scripts/location-smoke.mjs`. Omitting TEST_URL runs with controlled geocoder fixtures and an outage case. Supplying TEST_URL runs against the deployed app and contacts the live geocoder. The database tests apply both migrations and check member departure, server-side protection and same-ID rejoin. Full four-session workflow and hosted participation verification require migration 002 on the target project.
+
+### Invitations, route controls and UPI
+
+Creating a trip opens its invite code and link. Reopen the invite in Members. Choose the transport icon between two stops to update that journey. The Members roster shows participation dates and each traveller’s outstanding balance.
+
+For shared UPI IDs, run **supabase/migrations/003_trip_upi.sql** once in the Supabase SQL Editor after migrations 001 and 002. Members can save or remove their own UPI ID for an INR trip. On Settlement, the payer can open their payment app with the recipient and amount filled in. Verify the recipient there and record the payment in TripSplit after it succeeds.

@@ -41,6 +41,7 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await pg.exec(readFileSync("supabase/migrations/003_trip_upi.sql", "utf8"));
   for (const id of [admin, guest, intruder])
     await pg.query("insert into auth.users values($1)", [id]);
   await pg.exec("set role authenticated");
@@ -77,6 +78,39 @@ test("invite redemption creates a server-timestamped unique membership", async (
   expect(trip.members.at(-1)?.userId).toBe(guest);
   expect((await join()).revision).toBe(trip.revision);
   expect((await pg.query("select * from trips")).rows).toHaveLength(1);
+});
+test("payment handles belong to the authenticated traveller and preserve the ledger", async () => {
+  await login(admin);
+  await pg.query("select ts_save_upi($1,'','aman@bank')", [trip.id]);
+  await login(guest);
+  const handles = await pg.query(
+    "select handle,member_id from trip_payment_handles",
+  );
+  expect(handles.rows).toEqual([
+    { handle: "aman@bank", member_id: trip.admin },
+  ]);
+  await expect(
+    pg.query("select ts_save_upi($1,'aman@bank','guest@bank')", [trip.id]),
+  ).rejects.toThrow(/changed/);
+  await expect(
+    pg.query("update trip_payment_handles set handle='guest@bank'"),
+  ).rejects.toThrow();
+  await login(intruder);
+  expect(
+    (await pg.query("select * from trip_payment_handles")).rows,
+  ).toHaveLength(0);
+  await expect(
+    pg.query("select ts_save_upi($1,'','outsider@bank')", [trip.id]),
+  ).rejects.toThrow();
+  await login(admin);
+  await pg.query("select ts_save_upi($1,'aman@bank','')", [trip.id]);
+  expect(
+    (await pg.query("select * from trip_payment_handles")).rows,
+  ).toHaveLength(0);
+  expect(
+    (await pg.query("select revision from trips where id=$1", [trip.id]))
+      .rows[0],
+  ).toMatchObject({ revision: trip.revision });
 });
 test("member cannot promote themselves or edit another person’s expense", async () => {
   await login(guest);
