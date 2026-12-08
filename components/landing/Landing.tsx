@@ -1,3 +1,4 @@
+import { SkipLink } from "../common";
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -47,6 +48,7 @@ export default function Landing({
     return () => cancelAnimationFrame(frame);
   }, []);
   useEffect(() => {
+    if (reduced) return;
     gsap.registerPlugin(ScrollTrigger);
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
@@ -86,16 +88,20 @@ export default function Landing({
           2.3,
         )
         .to(".skyroute", { opacity: 0, duration: 0.7 }, 4.6);
-      if (reduced) tl.timeScale(0);
     }, wrap);
     return () => ctx.revert();
   }, [reduced]);
   function jump(i: number) {
+    if (reduced) {
+      set(i);
+      wrap.current?.scrollIntoView({ block: "start" });
+      return;
+    }
     if (!wrap.current) return;
     const h = wrap.current.offsetHeight - window.innerHeight;
     window.scrollTo({
       top: wrap.current.offsetTop + h * (i === 4 ? 1 : (i + 0.2) / 5),
-      behavior: reduced ? "instant" : "smooth",
+      behavior: "smooth",
     });
   }
   const shares = allocate(100000, names),
@@ -123,7 +129,8 @@ export default function Landing({
       })),
     ).plan;
   return (
-    <div className="landing">
+    <main className="landing" id="main-content" tabIndex={-1}>
+      <SkipLink />
       {loader < 100 && !reduced && (
         <button className="loader" onClick={() => load(100)}>
           <b>TripSplit</b>
@@ -160,7 +167,7 @@ export default function Landing({
               </small>
               <motion.h1
                 key={step}
-                initial={{ opacity: 0.4, y: reduced ? 0 : 8 }}
+                initial={reduced ? false : { opacity: 0.4, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
               >
                 {panels[step][1]}
@@ -220,13 +227,19 @@ export default function Landing({
             <motion.div
               className="story-detail"
               key={step}
-              initial={{ x: reduced ? 0 : 55, opacity: 0.5 }}
+              initial={reduced ? false : { x: 55, opacity: 0.5 }}
               animate={{ x: 0, opacity: 1 }}
             >
               {step === 0 ? (
                 <>
                   <span>
-                    <ArrowDown size={16} /> Scroll to travel
+                    {reduced ? (
+                      "Choose a chapter"
+                    ) : (
+                      <>
+                        <ArrowDown size={16} /> Scroll to travel
+                      </>
+                    )}
                   </span>
                   <b>
                     Delhi <i>→</i> Rajasthan
@@ -346,6 +359,6 @@ export default function Landing({
           <button onClick={walk}>Walk through the scenario</button>
         </div>
       </footer>
-    </div>
+    </main>
   );
 }

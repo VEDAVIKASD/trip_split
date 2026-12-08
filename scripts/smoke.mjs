@@ -28,6 +28,16 @@ try {
     await page.goto(url);
     await page.getByRole("heading", { name: /Planned together/ }).waitFor();
     await page.waitForTimeout(500);
+    await page.keyboard.press("Tab");
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.textContent?.trim()),
+      "Skip to main content",
+    );
+    await page.keyboard.press("Enter");
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.id),
+      "main-content",
+    );
     if (width === 1280) {
       await page.screenshot({ path: "docs/landing.png" });
       await btn("How it works").click();
@@ -64,6 +74,17 @@ try {
     await page.reload();
     await btn("3. Kishangarh").waitFor();
     await link("Expenses").click();
+    await btn("Add expense").focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: "Add expense" }).waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(
+      await btn("Add expense").evaluate(
+        (button) => document.activeElement === button,
+      ),
+      true,
+    );
     await btn("Add expense").click();
     await label("Expense title").fill("Tea");
     await label("Amount (INR)").fill("1000");

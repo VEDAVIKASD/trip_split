@@ -1,15 +1,14 @@
 "use client";
 import { rpc } from "../lib/remote";
 import { changeParticipation, type Operation } from "../lib/participation";
-import { applyPlace, stopPlace } from "./common";
+import { applyPlace } from "./common";
 import { modes } from "../lib/domain";
 import { zonedLocal, zonedIso } from "./common";
 import { Statement, Flow, Timeline, Simulator } from "./Finance";
 import Invite from "./Invite";
 import { usePaymentHandles, UpiForm } from "./PaymentHandles";
 import Landing from "./landing/Landing";
-import { officialDemo, reversePayment } from "../lib/domain";
-import { primaryPlan } from "../lib/contributions";
+import { officialDemo } from "../lib/domain";
 import { connected, remoteActor, subscribeRemote, redeem } from "../lib/remote";
 import {
   walkLabels,
@@ -17,7 +16,7 @@ import {
   startWalk,
   addSharedBill,
 } from "../lib/walkthrough";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Compass,
   MapPin,
@@ -39,19 +38,20 @@ import {
   cats,
   balances,
   settlement,
-  confirmPayment,
   authorize,
   check,
   eligible,
   saveExpense,
-  deleteExpense,
 } from "../lib/domain";
 import { repo, validate } from "../lib/repository";
 import { useTrips } from "../lib/store";
-import { Field, Form, Dialog, iso, local, download, csv } from "./common";
+import { Field, Form, Dialog, iso, local, SkipLink } from "./common";
 import ExpenseForm from "./ExpenseForm";
+import ExpenseList from "./ExpenseList";
 import Route from "./Route";
 import Analytics from "./Analytics";
+import Settlement from "./Settlement";
+import Settings from "./Settings";
 const sections = [
   "Overview",
   "Itinerary",
@@ -167,6 +167,13 @@ export default function App() {
   const [, area, id, tab = "overview"] = locationPath.split("/"),
     t = trips.find((x) => x.id === id),
     section = sections.find((s) => s.toLowerCase() === tab);
+  const previousPath = useRef(locationPath);
+  useEffect(() => {
+    if (previousPath.current === locationPath || !ready) return;
+    previousPath.current = locationPath;
+    if (!modal)
+      document.getElementById("main-content")?.focus({ preventScroll: true });
+  }, [locationPath, ready, modal]);
   useEffect(() => {
     switchId(t ? (sessionStorage.getItem("actor." + t.id) ?? t.admin) : "");
     simulateDate(t ? (sessionStorage.getItem("sim." + t.id) ?? "") : "");
@@ -195,7 +202,7 @@ export default function App() {
   }
   const upi = usePaymentHandles(
     t?.id ?? "",
-    section === "Members" || section === "Settlement",
+    section === "Members" && t?.currency === "INR",
   );
   const actor = connected
       ? t
@@ -559,135 +566,6 @@ export default function App() {
       />,
     );
   }
-  function expenseList(all: Expense[]) {
-    return all.length ? (
-      all.map((e) => (
-        <article key={e.id}>
-          <div className="row">
-            <b>{e.title}</b>
-            <strong>{cash(e.amount)}</strong>
-          </div>
-          <small>
-            {e.category} · {e.kind} · Paid by{" "}
-            {e.payments
-              .map((p) => who(p.memberId) + " " + cash(p.amountMinor))
-              .join(", ")}{" "}
-            · {new Date(e.at).toLocaleString(undefined, { timeZone: t!.zone })}
-          </small>
-          <details>
-            <summary>Allocation details</summary>
-            <Statement t={t!} actor={actor} only={e} />
-            <h4>Contributions</h4>
-            {e.payments.map((p) => (
-              <p key={p.memberId}>
-                {who(p.memberId)} paid {cash(p.amountMinor)}
-              </p>
-            ))}
-            <h4>Consumption</h4>
-            {t!.members.map((m) => (
-              <p key={m.id}>
-                {m.name} ·{" "}
-                {e.participants.includes(m.id)
-                  ? cash(e.shares[m.id])
-                  : m.joined > e.at
-                    ? "Joined after this expense"
-                    : m.left && m.left < e.at
-                      ? "Left before this expense"
-                      : "Did not participate"}
-              </p>
-            ))}
-            <h4>Primary-payer reimbursement</h4>
-            <small>
-              Expense-only preview. Record payments in the trip settlement
-              ledger.
-            </small>
-            {primaryPlan(e.payments, e.shares).map((p) => (
-              <p key={p.from + p.to}>
-                {who(p.from)} → {who(p.to)} · {cash(p.amount)}
-              </p>
-            ))}
-            {!primaryPlan(e.payments, e.shares).length && (
-              <p>Already balanced.</p>
-            )}
-            {e.override && <p>Override · {e.override}</p>}
-            {e.notes && <p>{e.notes}</p>}
-            {e.stop && (
-              <p>Stop · {t!.stops.find((s) => s.id === e.stop)?.name}</p>
-            )}
-          </details>
-          {t!.review.includes(e.id) && (
-            <p role="status">
-              Participation dates changed. Review this allocation.
-            </p>
-          )}
-          {!locked && (admin || e.actor === actor) && (
-            <div className="actions">
-              <button onClick={() => expense(e)}>Edit expense</button>
-              <button
-                onClick={() =>
-                  open(
-                    "Duplicate expense",
-                    <ExpenseForm
-                      t={t!}
-                      actor={actor}
-                      e={{ ...e, id: uid(), actor, title: e.title + " (copy)" }}
-                      save={(v, c) =>
-                        edit("Duplicated expense", (d) =>
-                          saveExpense(d, v, actor, c),
-                        )
-                      }
-                    />,
-                  )
-                }
-              >
-                Duplicate expense
-              </button>
-              <button
-                onClick={() =>
-                  open(
-                    "Delete " + e.title + "?",
-                    <>
-                      <p>
-                        This removes the expense and its shares from the ledger.
-                      </p>
-                      <button
-                        onClick={() =>
-                          edit("Deleted expense", (d) =>
-                            deleteExpense(d, e.id, actor),
-                          )
-                        }
-                      >
-                        Confirm deletion
-                      </button>
-                    </>,
-                  )
-                }
-              >
-                Delete
-              </button>
-              {admin && t!.review.includes(e.id) && (
-                <button
-                  onClick={() =>
-                    edit(
-                      "Reviewed historical allocation",
-                      (d) => {
-                        d.review = d.review.filter((id) => id !== e.id);
-                      },
-                      true,
-                    )
-                  }
-                >
-                  Keep historical allocation
-                </button>
-              )}
-            </div>
-          )}
-        </article>
-      ))
-    ) : (
-      <p className="empty">No expenses to display.</p>
-    );
-  }
   const sorted = t
       ? [...t.expenses].sort((a, b) => b.at.localeCompare(a.at))
       : [],
@@ -700,13 +578,6 @@ export default function App() {
       goTrip(trip);
     });
   }
-  const summary = t
-    ? t.name +
-      " · " +
-      (plan.plan
-        .map((p) => who(p.from) + " → " + who(p.to) + " " + cash(p.amount))
-        .join("\n") || "All settled")
-    : "";
   if (ready && locationPath === "/")
     return (
       <>
@@ -721,7 +592,8 @@ export default function App() {
     );
   return (
     <div className={t ? "workspace" : "dashboard"}>
-      <div className="top">
+      <SkipLink />
+      <header className="top">
         <div>
           <Compass size={25} />
           <button onClick={() => nav("/trips")} className="brand">
@@ -729,23 +601,35 @@ export default function App() {
           </button>
         </div>
         <div>
-          <span>{connected ? syncStatus : "Local demo mode"}</span>
+          <span role="status">
+            {connected ? syncStatus : "Local demo mode"}
+          </span>
           {t && (
             <button
               className="mobile-menu"
               aria-label="Toggle trip menu"
+              aria-controls="trip-sidebar"
+              aria-expanded={menu}
               onClick={() => showMenu(!menu)}
             >
               Menu
             </button>
           )}
-          <button onClick={toggleTheme} aria-label="Toggle theme">
+          <button
+            onClick={toggleTheme}
+            aria-label="Dark theme"
+            aria-pressed={dark}
+          >
             {dark ? "☀" : "◐"}
           </button>
         </div>
-      </div>
+      </header>
       {t && (
-        <aside className={"rail" + (menu ? " opened" : "")}>
+        <aside
+          id="trip-sidebar"
+          aria-label="Trip workspace"
+          className={"rail" + (menu ? " opened" : "")}
+        >
           <button className="word" onClick={() => nav("/")}>
             <Compass />
             TripSplit
@@ -772,7 +656,9 @@ export default function App() {
               aria-current={s === section ? "page" : undefined}
               onClick={() => goTrip(t, s.toLowerCase())}
             >
-              <span>{["⌂", "↝", "♧", "▤", "⇌", "▥", "✓", "⚙"][i]}</span>
+              <span aria-hidden="true">
+                {["⌂", "↝", "♧", "▤", "⇌", "▥", "✓", "⚙"][i]}
+              </span>
               {s}
             </button>
           ))}
@@ -786,11 +672,11 @@ export default function App() {
           </div>
         </aside>
       )}
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {error && <p role="alert">{error}</p>}
         {problem && !modal && <p role="alert">{problem}</p>}
         {!ready ? (
-          <p>Loading trips…</p>
+          <p role="status">Loading trips…</p>
         ) : list ? (
           <>
             <div className="title">
@@ -1086,7 +972,7 @@ export default function App() {
                 </button>
               </article>
             )}
-            <nav>
+            <nav aria-label="Trip sections">
               {sections.map((s) => (
                 <a
                   key={s}
@@ -1225,7 +1111,10 @@ export default function App() {
                       .replace(" ", "T"),
                 ) && <p>No upcoming scheduled stops.</p>}
                 <h3>Recent expenses</h3>
-                {expenseList(sorted.slice(0, 3))}
+                <ExpenseList
+                  all={sorted.slice(0, 3)}
+                  {...{ t, actor, admin, locked, expense, edit, open }}
+                />
                 <h3>Activity history</h3>
                 {t.activity.map((a) => (
                   <p key={a.id}>
@@ -1474,8 +1363,9 @@ export default function App() {
                     {ascending ? "Oldest first" : "Newest first"}
                   </button>
                 </div>
-                {expenseList(
-                  (ascending ? [...sorted].reverse() : sorted).filter(
+                <ExpenseList
+                  {...{ t, actor, admin, locked, expense, edit, open }}
+                  all={(ascending ? [...sorted].reverse() : sorted).filter(
                     (e) =>
                       e.title.toLowerCase().includes(query.toLowerCase()) &&
                       (!category || e.category === category) &&
@@ -1483,15 +1373,15 @@ export default function App() {
                       (!kind || e.kind === kind) &&
                       (!payer ||
                         e.payments.some((p) => p.memberId === payer)) &&
-                      (!day || zonedLocal(e.at, t!.zone).startsWith(day)),
-                  ),
-                )}
+                      (!day || zonedLocal(e.at, t.zone).startsWith(day)),
+                  )}
+                />
               </>
             )}
             {section === "Balances" && (
               <>
                 <h2>Live balances</h2>
-                <div className="scroll">
+                <div className="scroll" role="region" aria-label="Live balances" tabIndex={0}>
                   <table>
                     <thead>
                       <tr>
@@ -1504,14 +1394,16 @@ export default function App() {
                           "Receivable",
                           "Status",
                         ].map((s) => (
-                          <th key={s}>{s}</th>
+                          <th key={s} scope="col">
+                            {s}
+                          </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {rows.map((r) => (
                         <tr key={r.id}>
-                          <th>{r.name}</th>
+                          <th scope="row">{r.name}</th>
                           {[
                             r.paid,
                             r.used,
@@ -1534,408 +1426,10 @@ export default function App() {
             )}
             {section === "Analytics" && <Analytics t={t} />}
             {section === "Settlement" && (
-              <>
-                <h2>Smart settlement</h2>
-                <Flow t={t} plan={plan.plan} />
-                <Statement t={t} actor={actor} />
-                <button onClick={() => window.print()}>
-                  Print settlement report
-                </button>
-                <p>
-                  Individual expense plans:{" "}
-                  {t.expenses.reduce(
-                    (n, e) =>
-                      n +
-                      settlement(
-                        balances({ ...t, expenses: [e], payments: [] }),
-                      ).plan.length,
-                    0,
-                  )}{" "}
-                  transfers before reimbursements · {plan.plan.length}{" "}
-                  outstanding group transfers
-                </p>
-                <p>
-                  {cash(
-                    rows.reduce((v, r) => v + Math.max(0, r.outstanding), 0),
-                  )}{" "}
-                  outstanding ·{" "}
-                  {t.payments.filter((p) => p.status === "paid").length}{" "}
-                  confirmed
-                </p>
-                <div className="actions">
-                  <button
-                    onClick={() =>
-                      run(async () => {
-                        await navigator.clipboard.writeText(summary);
-                        tell("Summary copied");
-                      })
-                    }
-                  >
-                    Copy summary
-                  </button>
-                  <a
-                    target="_blank"
-                    rel="noreferrer"
-                    href={"https://wa.me/?text=" + encodeURIComponent(summary)}
-                  >
-                    Share on WhatsApp ↗
-                  </a>
-                  {typeof navigator.share === "function" && (
-                    <button
-                      onClick={() =>
-                        run(() => navigator.share({ text: summary }))
-                      }
-                    >
-                      Share
-                    </button>
-                  )}
-                  <button
-                    onClick={() =>
-                      download(
-                        "settlement.csv",
-                        csv([
-                          ["From", "To", t.currency],
-                          ...plan.plan.map((p) => [
-                            who(p.from),
-                            who(p.to),
-                            decimal(p.amount, t.currency),
-                          ]),
-                        ]),
-                        "text/csv",
-                      )
-                    }
-                  >
-                    Export CSV
-                  </button>
-                </div>
-                <p>
-                  {plan.exact ? "Exact minimum" : "Simplified greedy"} ·{" "}
-                  {plan.plan.length} pending payments
-                </p>
-                {!plan.plan.length && (
-                  <article>All balances are settled.</article>
-                )}
-                {plan.plan.map((p) => (
-                  <article className="row" key={p.from + p.to}>
-                    <span>
-                      {who(p.from)} → {who(p.to)} <b>{cash(p.amount)}</b>
-                    </span>
-                    {t.currency === "INR" &&
-                      actor === p.from &&
-                      upi.values?.[p.to] && (
-                        <a
-                          href={
-                            "upi://pay?" +
-                            new URLSearchParams({
-                              pa: upi.values[p.to],
-                              pn: who(p.to),
-                              am: decimal(p.amount, "INR"),
-                              cu: "INR",
-                            }).toString()
-                          }
-                        >
-                          Pay {who(p.to)} via UPI
-                        </a>
-                      )}
-                    {(actor === p.from ||
-                      (admin && (!member?.left || member.left >= now()))) && (
-                      <button
-                        onClick={() =>
-                          open(
-                            "Record payment?",
-                            <>
-                              <p>
-                                {who(p.from)} paid {who(p.to)} {cash(p.amount)}.
-                                This records an existing payment.
-                              </p>
-                              <Form
-                                fields={[
-                                  {
-                                    key: "amount",
-                                    label: "Amount received",
-                                    value: decimal(p.amount, t.currency),
-                                  },
-                                ]}
-                                submit="Confirm paid"
-                                onSave={(v) =>
-                                  edit(
-                                    "Recorded payment",
-                                    (d) =>
-                                      confirmPayment(
-                                        d,
-                                        p,
-                                        actor,
-                                        units(v.amount, t.currency),
-                                      ),
-                                    false,
-                                    true,
-                                  )
-                                }
-                              />
-                            </>,
-                          )
-                        }
-                      >
-                        Mark as paid
-                      </button>
-                    )}
-                  </article>
-                ))}
-                <h3>Confirmed payments</h3>
-                {!t.payments.length && <p>No payments recorded.</p>}
-                {t.payments.map((p) => (
-                  <p key={p.id}>
-                    {who(p.from)} → {who(p.to)} · {cash(p.amount)} ·{" "}
-                    {new Date(p.at).toLocaleString(undefined, {
-                      timeZone: t!.zone,
-                    })}{" "}
-                    · {p.status}{" "}
-                    {p.status === "paid" &&
-                      (admin || actor === p.from) &&
-                      (!member?.left || member.left >= now()) && (
-                        <button
-                          onClick={() =>
-                            open(
-                              "Reverse recorded payment?",
-                              <button
-                                onClick={() =>
-                                  edit(
-                                    "Reversed payment",
-                                    (d) => reversePayment(d, p.id, actor),
-                                    false,
-                                    true,
-                                  )
-                                }
-                              >
-                                Confirm reversal
-                              </button>,
-                            )
-                          }
-                        >
-                          Reverse
-                        </button>
-                      )}
-                  </p>
-                ))}
-              </>
+              <Settlement {...{ t, actor, admin, edit, open, run, tell }} />
             )}
             {section === "Settings" && (
-              <>
-                <h2>Trip settings</h2>
-                {admin && !locked && (
-                  <Form
-                    key={t.revision}
-                    fields={basics.map((f) => ({
-                      place:
-                        f.key === "origin"
-                          ? stopPlace(t.stops[0])
-                          : f.key === "destination"
-                            ? stopPlace(t.stops.at(-1)!)
-                            : undefined,
-                      ...f,
-                      value:
-                        f.key === "budget"
-                          ? t.budget === null
-                            ? ""
-                            : decimal(t.budget, t.currency)
-                          : String(t[f.key as keyof Trip] ?? ""),
-                    }))}
-                    onSave={(v) =>
-                      edit(
-                        "Updated trip settings",
-                        (d) => {
-                          check(
-                            v.currency === d.currency ||
-                              (!d.expenses.length &&
-                                !d.payments.length &&
-                                !d.activity.some((a) =>
-                                  a.action.includes("expense"),
-                                )),
-                            "Currency is locked after recording expenses",
-                          );
-                          d.name = v.name;
-                          applyPlace(d.stops[0], v.origin, v.originPlace);
-                          d.origin = d.stops[0].name;
-                          applyPlace(
-                            d.stops.at(-1)!,
-                            v.destination,
-                            v.destinationPlace,
-                          );
-                          d.destination = d.stops.at(-1)!.name;
-                          d.currency = v.currency as Trip["currency"];
-                          d.start = v.start;
-                          d.end = v.end;
-                          d.budget = v.budget
-                            ? units(v.budget, d.currency)
-                            : null;
-                          d.description = v.description;
-                          d.zone = v.zone;
-                        },
-                        true,
-                      )
-                    }
-                  />
-                )}
-                <h3>Trip lifecycle</h3>
-                <p>Status · {t.status}</p>
-                {admin && (
-                  <div className="actions">
-                    {t.status === "planning" && (
-                      <button
-                        onClick={() =>
-                          edit(
-                            "Started trip",
-                            (d) => {
-                              d.status = "ongoing";
-                            },
-                            true,
-                          )
-                        }
-                      >
-                        Start trip
-                      </button>
-                    )}
-                    {t.status === "ongoing" && (
-                      <button
-                        onClick={() =>
-                          open(
-                            "Close trip?",
-                            <>
-                              <p>
-                                {cash(total)} spent · {t.expenses.length}{" "}
-                                expenses · {plan.plan.length} pending payments.
-                              </p>
-                              {plan.plan.map((p) => (
-                                <p key={p.from + p.to}>
-                                  {who(p.from)} → {who(p.to)} · {cash(p.amount)}
-                                </p>
-                              ))}
-                              <button
-                                onClick={() =>
-                                  edit(
-                                    "Closed trip",
-                                    (d) => {
-                                      validate(d);
-                                      check(
-                                        !d.review.length,
-                                        "Review flagged expenses before closure",
-                                      );
-                                      d.status = "completed";
-                                    },
-                                    true,
-                                  )
-                                }
-                              >
-                                Confirm closure
-                              </button>
-                            </>,
-                          )
-                        }
-                      >
-                        Close trip
-                      </button>
-                    )}
-                    {t.status === "completed" && (
-                      <button
-                        onClick={() =>
-                          edit(
-                            "Reopened trip",
-                            (d) => {
-                              d.status = "ongoing";
-                            },
-                            true,
-                            true,
-                          )
-                        }
-                      >
-                        Reopen trip
-                      </button>
-                    )}
-                  </div>
-                )}
-                <h3>Export trip data</h3>
-                <div className="actions">
-                  {Object.entries({
-                    Expenses: [
-                      [
-                        "Title",
-                        "Date",
-                        "Category",
-                        "Payer",
-                        "Amount (" + t.currency + ")",
-                      ],
-                      ...sorted.map((e) => [
-                        e.title,
-                        e.at,
-                        e.category,
-                        e.payments
-                          .map(
-                            (p) => who(p.memberId) + " " + cash(p.amountMinor),
-                          )
-                          .join(", "),
-                        decimal(e.amount, t.currency),
-                      ]),
-                    ],
-                    Contributions: [
-                      ["Expense ID", "Title", "Contributor", t.currency],
-                      ...sorted.flatMap((e) =>
-                        e.payments.map((p) => [
-                          e.id,
-                          e.title,
-                          who(p.memberId),
-                          decimal(p.amountMinor, t.currency),
-                        ]),
-                      ),
-                    ],
-                    Shares: [
-                      ["Expense ID", "Title", "Participant", t.currency],
-                      ...sorted.flatMap((e) =>
-                        Object.entries(e.shares).map(([id, n]) => [
-                          e.id,
-                          e.title,
-                          who(id),
-                          decimal(n, t.currency),
-                        ]),
-                      ),
-                    ],
-                    Balances: [
-                      ["Member", "Paid", "Consumed", "Net", "Outstanding"],
-                      ...rows.map((r) => [
-                        r.name,
-                        ...[r.paid, r.used, r.net, r.outstanding].map((v) =>
-                          decimal(v, t.currency),
-                        ),
-                      ]),
-                    ],
-                    Settlement: [
-                      ["Sender", "Recipient", "Amount (" + t.currency + ")"],
-                      ...plan.plan.map((p) => [
-                        who(p.from),
-                        who(p.to),
-                        decimal(p.amount, t.currency),
-                      ]),
-                    ],
-                  }).map(([k, v]) => (
-                    <button
-                      key={k}
-                      onClick={() => download(k + ".csv", csv(v), "text/csv")}
-                    >
-                      {k} CSV
-                    </button>
-                  ))}
-                  <button
-                    onClick={() =>
-                      download(
-                        "trip.json",
-                        JSON.stringify(t, null, 2),
-                        "application/json",
-                      )
-                    }
-                  >
-                    Trip JSON
-                  </button>
-                </div>
-              </>
+              <Settings {...{ t, admin, locked, basics, edit, open }} />
             )}
           </>
         ) : (

@@ -1,6 +1,6 @@
 import LocationPicker, { type Place } from "./LocationPicker";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
-import { useEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import TravelModes from "./TravelModes";
 export type Values = Record<string, string>;
@@ -103,20 +103,52 @@ export function Dialog({
   close: () => void;
   children: React.ReactNode;
 }) {
+  const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    const trigger = document.activeElement;
+    dialog?.showModal();
+    return () => {
+      const focusWasInside = dialog?.contains(document.activeElement);
+      dialog?.close();
+      if (
+        focusWasInside &&
+        trigger instanceof HTMLElement &&
+        trigger.isConnected
+      ) {
+        trigger.focus();
+      }
+    };
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog ref={ref} aria-labelledby={titleId} onCancel={close}>
       <header>
-        <h2>{title}</h2>
-        <button aria-label="Close dialog" onClick={close}>
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" aria-label="Close dialog" onClick={close}>
           ×
         </button>
       </header>
       {children}
     </dialog>
+  );
+}
+export function SkipLink() {
+  return (
+    <a
+      className="skip-link"
+      href="#main-content"
+      onClick={(event) => {
+        const main = document.getElementById("main-content");
+        if (main) {
+          event.preventDefault();
+          main.focus();
+          main.scrollIntoView({ block: "start" });
+        }
+      }}
+    >
+      Skip to main content
+    </a>
   );
 }
 export const local = (iso: string) => {

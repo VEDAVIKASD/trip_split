@@ -121,8 +121,16 @@ export function Timeline({ t }: { t: Trip }) {
       {t.members.map((x) => (
         <div className="timeRow" key={x.id}>
           <button onClick={() => setFocus(x.id)}>{x.name}</button>
-          <div className="timeTrack">
-            <button
+          <div
+            className="timeTrack"
+            style={{
+              minHeight:
+                32 +
+                t.expenses.filter((e) => e.participants.includes(x.id)).length *
+                  26,
+            }}
+          >
+            <span
               className={
                 "timeBar " + (expense && eligible(x, expense.at) ? "in" : "")
               }
@@ -133,15 +141,14 @@ export function Timeline({ t }: { t: Trip }) {
                   "%",
               }}
               title={"Joined " + x.joined + (x.left ? " · Left " + x.left : "")}
-              onClick={() => setFocus(x.id)}
-              aria-label={"Inspect " + x.name}
+              aria-hidden="true"
             />
             {t.expenses
               .filter((e) => e.participants.includes(x.id))
               .map((e, i) => (
                 <button
                   className="eventDot"
-                  style={{ left: pos(e.at) + "%", top: 2 + (i % 3) * 5 }}
+                  style={{ left: pos(e.at) + "%", top: 27 + i * 26 }}
                   title={e.title}
                   aria-label={e.title + " · " + x.name}
                   key={e.id}
@@ -356,7 +363,12 @@ export function Simulator({ t, actor }: { t: Trip; actor: string }) {
       </button>
       {err && <p role="alert">{err}</p>}
       <h3>Financial comparison</h3>
-      <div className="scroll">
+      <div
+        className="scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Financial comparison"
+      >
         <table>
           <thead>
             <tr>

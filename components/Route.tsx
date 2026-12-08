@@ -64,6 +64,7 @@ function PinMap({
           "Bike or two-wheeler": ["#75472f", "12 3 2 3"],
         };
         const points: import("leaflet").LatLngTuple[] = [];
+        const markers: import("leaflet").Marker[] = [];
         t.stops.forEach((s, i) => {
           if (s.lat === null || s.lng === null) return;
           const p: import("leaflet").LatLngTuple = [s.lat, s.lng];
@@ -73,9 +74,10 @@ function PinMap({
             icon: L.divIcon({
               className: "pin",
               html: String(i + 1),
-              iconSize: [25, 25],
+              iconSize: [32, 32],
             }),
           }).addTo(map!);
+          markers.push(marker);
           const title = document.createElement("span");
           title.textContent = s.name;
           marker
@@ -100,6 +102,27 @@ function PinMap({
             maxZoom: 11,
           });
         else map.setView([22, 79], 4);
+        // Keep nearby numbered pins individually selectable at overview zoom.
+        const leafletMap = map;
+        function arrangePins() {
+          const occupied: { x: number; y: number }[] = [];
+          for (const marker of markers) {
+            const element = marker.getElement();
+            if (!element) continue;
+            const point = leafletMap.latLngToLayerPoint(marker.getLatLng());
+            let y = point.y;
+            while (
+              occupied.some(
+                (p) => Math.abs(p.x - point.x) < 34 && Math.abs(p.y - y) < 34,
+              )
+            )
+              y -= 34;
+            occupied.push({ x: point.x, y });
+            element.style.marginTop = y - point.y - 16 + "px";
+          }
+        }
+        arrangePins();
+        map.on("zoomend", arrangePins);
       })
       .catch(() => fail(true));
     return () => {

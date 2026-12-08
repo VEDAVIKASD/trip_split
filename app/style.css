@@ -1116,3 +1116,45 @@ footer h2 {
 .invite-card input{width:100%;margin-bottom:12px}
 .person-name{display:flex;align-items:center;gap:9px}
 .person-initial{display:grid;place-items:center;border-radius:50%;width:32px;height:32px;color:var(--accent);background:var(--faint);border:1px solid var(--line)}
+
+/* Keyboard navigation and motion preferences */
+.skip-link {
+  position: fixed;
+  inset: 8px auto auto 8px;
+  z-index: 10000;
+  padding: 10px 14px;
+  background: var(--paper);
+  color: var(--ink);
+  transform: translateY(calc(-100% - 16px));
+}
+.skip-link:focus {
+  transform: translateY(0);
+}
+textarea:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.rail button[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 650;
+}
+.travel-options button[aria-pressed="true"] small {
+  color: inherit;
+}
+main.landing {
+  max-width: none;
+  padding: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing .story,
+  .landing .story-sticky {
+    height: auto;
+  }
+  .landing .story-sticky {
+    position: static;
+  }
+}
+
+.workspace .eventDot { width: 24px; height: 24px; background: var(--accent); border: 5px solid var(--faint); }
+.workspace .actions a { color: var(--accent); }
+.workspace summary { min-height: 28px; }

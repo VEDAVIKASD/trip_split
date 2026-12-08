@@ -145,3 +145,9 @@ Browser acceptance smoke uses `CHROME_PATH=/path/to/chromium node scripts/locati
 Creating a trip opens its invite code and link. Reopen the invite in Members. Choose the transport icon between two stops to update that journey. The Members roster shows participation dates and each traveller’s outstanding balance.
 
 For shared UPI IDs, run **supabase/migrations/003_trip_upi.sql** once in the Supabase SQL Editor after migrations 001 and 002. Members can save or remove their own UPI ID for an INR trip. On Settlement, the payer can open their payment app with the recipient and amount filled in. Verify the recipient there and record the payment in TripSplit after it succeeds.
+
+## Quality checks
+
+Run `npm run verify` for strict types, the domain/database suite and the Next.js production build. Run `npm run standalone` followed by `CHROME_PATH=/path/to/chrome npm run test:a11y` for the browser accessibility matrix. It exercises ten demo views in light and dark themes at 390 and 1280 CSS pixels. The browser smoke suite also checks keyboard entry, named dialogs, Escape and focus restoration. Hosted collaboration requires a separate connected run.
+
+The workspace delegates expense lists, settlement and settings to dedicated components. The domain engine remains the authority for allocations. See SECURITY.md for authorization boundaries and reporting.
