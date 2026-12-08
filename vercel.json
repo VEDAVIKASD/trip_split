@@ -1,1 +1,4 @@
-{"framework":"nextjs","buildCommand":"npm run build"}
+{
+  "framework": "nextjs",
+  "buildCommand": "node --env-file=.env.example node_modules/next/dist/bin/next build --webpack"
+}
