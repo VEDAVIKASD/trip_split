@@ -1,13 +1,14 @@
-# TripSplit V3
+# TripSplit 
 
 **Planned together. Settled in seconds.** Group travel planning, participation-aware expenses and reimbursement tracking for the GDG IIT Patna × Hack2Skill PromptWars hackathon.
 
 ![Scroll-driven TripSplit landing page](docs/landing.png)
 
-## V3 handoff
+## Handoff
 
-**Published demo:** https://tripsplit-rajasthan-promptwars.infinitefig4.chatgpt.site  
-**Supabase-connected workspace:** https://tripsplit-rajasthan-promptwars.infinitefig4.chatgpt.site/shared.html
+**Published demo:** https://tripsplit-six-zeta.vercel.app/trip/a18a9ca2-7776-4a43-9877-06bb4fa18e15/overview
+
+**Supabase-connected workspace:** https://tripsplit-six-zeta.vercel.app/
 
 In the supplied Supabase project, anonymous authentication is already enabled. Run the complete SQL file **supabase/migrations/001_tripsplit.sql** once in the SQL Editor on a fresh TripSplit schema. It executes in a transaction. The public API reported PGRST205 for public.trips before dashboard setup. If a previous TripSplit schema is already installed, do not rerun this fresh-install script over it. The hosted shared workspace includes your public client configuration; no administrative credentials are needed by the app.
 
