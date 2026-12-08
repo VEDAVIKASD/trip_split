@@ -26,7 +26,7 @@ For local connected development, copy .env.example to .env.local, fill in both S
 | Simulator | Private editable scenario based on the selected trip, including members, dates, regular or fixed expenses and both settlement plans. Equal regular expenses can be reallocated on date changes. Fixed and exact allocations require explicit edits. Scenario has no save-to-ledger action. |
 | Settlement | Direct transfer flow, partial/confirmed reimbursements, reversals, progress, personal statements, instructions, WhatsApp, CSV and print. |
 | Reports | Completed-trip overview includes analytics, allocations, member statement and printable settlement flow. |
-| Verification | 73 automated tests, strict typecheck and production build. Browser smoke suite covers the four financial views on persisted local data. Hosted collaboration acceptance is a separate check. |
+| Verification | 76 automated tests, strict typecheck and production build. Browser smoke suite covers the four financial views on persisted local data. Hosted collaboration acceptance is a separate check. |
 
 **Files changed:** components/Finance.tsx, App.tsx, Route.tsx, lib/statement.ts, domain.ts, app/style.css, the SQL migration, public environment template, standalone build, README, tests and browser scripts. The source archive includes the full application and both distributable HTML files.
 

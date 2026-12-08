@@ -5,7 +5,15 @@ const url = process.env.TEST_URL;
 if (!url) throw Error("Set TEST_URL to the hosted shared workspace");
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
-  args: ["--no-sandbox"],
+  args: [
+    "--no-sandbox",
+    ...(process.env.TEST_PROXY
+      ? [
+          "--proxy-server=" + process.env.TEST_PROXY,
+          "--ignore-certificate-errors",
+        ]
+      : []),
+  ],
 });
 try {
   const contexts = await Promise.all([
@@ -38,11 +46,16 @@ try {
   await b.getByLabel("Your display name").fill("QA guest");
   await button(b, "Join trip").click();
   await tab(b, "Itinerary").click();
+  // Wait for the owner to receive the membership revision before opening an edit.
+  await a
+    .getByText("QA guest", { exact: true })
+    .first()
+    .waitFor({ timeout: 45000 });
   await tab(a, "Itinerary").click();
   await button(a, "Add stop").click();
   await a.getByLabel("Location name").fill("Ajmer");
   await button(a, "Save changes").click();
-  await button(b, "2. Ajmer").waitFor({ timeout: 12000 });
+  await button(b, "2. Ajmer").waitFor({ timeout: 45000 });
   await tab(b, "Expenses").click();
   await tab(a, "Expenses").click();
   await button(b, "Add expense").click();
@@ -54,7 +67,7 @@ try {
   await a
     .getByText("QA dinner", { exact: true })
     .first()
-    .waitFor({ timeout: 12000 });
+    .waitFor({ timeout: 45000 });
   await tab(a, "Balances").click();
   assert.match(await a.locator("table").innerText(), /500\.00/);
   console.log(

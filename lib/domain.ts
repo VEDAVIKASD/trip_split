@@ -1,3 +1,9 @@
+import { check } from "./domain/check";
+import { allocate } from "./domain/money";
+import { settlement, type Transfer } from "./domain/settlement";
+export { check } from "./domain/check";
+export { allocate, precision, money, units, decimal } from "./domain/money";
+export { settlement, type Transfer } from "./domain/settlement";
 import { contributed, validateContributions } from "./contributions";
 import { z } from "zod";
 export const uid = () => crypto.randomUUID();
@@ -144,72 +150,10 @@ export type Trip = z.infer<typeof schema>;
 export type Member = z.infer<typeof member>;
 export type Stop = z.infer<typeof stop>;
 export type Expense = z.infer<typeof expense>;
-export type Transfer = { from: string; to: string; amount: number };
-export function check(value: unknown, msg: string): asserts value {
-  if (!value) throw Error(msg);
-}
-export function precision(currency: string) {
-  return (
-    new Intl.NumberFormat("en", {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  );
-}
-export function units(s: string, c: string, zero = false) {
-  const p = precision(c);
-  check(
-    new RegExp("^\\d+" + (p ? "(?:\\.\\d{1," + p + "})?" : "") + "$").test(s),
-    "Enter a valid amount for " + c,
-  );
-  const [a, b = ""] = s.split(".");
-  const n = Number(BigInt(a + b.padEnd(p, "0")));
-  check(
-    Number.isSafeInteger(n) && (zero ? n >= 0 : n > 0),
-    "Amount is outside the allowed range",
-  );
-  return n;
-}
-export function decimal(n: number, c: string) {
-  const p = precision(c),
-    v = Math.abs(n)
-      .toString()
-      .padStart(p + 1, "0");
-  return (n < 0 ? "-" : "") + (p ? v.slice(0, -p) + "." + v.slice(-p) : v);
-}
-export const money = (n: number, c: string) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: c }).format(
-    Number(decimal(n, c)),
-  );
+
 export const eligible = (m: Member, at: string) =>
   (m.joined <= at && (!m.left || at <= m.left)) ||
   !!m.periods?.some((p) => p.joined <= at && at <= p.left);
-export function allocate(
-  amount: number,
-  ids: string[],
-  exact?: Record<string, number>,
-) {
-  check(Number.isSafeInteger(amount) && amount > 0, "Enter a positive amount");
-  const sorted = [...new Set(ids)].sort();
-  check(
-    sorted.length && sorted.length === ids.length,
-    "Select distinct participants",
-  );
-  const a = BigInt(amount),
-    n = BigInt(sorted.length);
-  const shares = Object.fromEntries(
-    sorted.map((id, i) => [
-      id,
-      exact ? exact[id] : Number(a / n + (BigInt(i) < a % n ? 1n : 0n)),
-    ]),
-  );
-  check(
-    Object.values(shares).every((v) => Number.isSafeInteger(v) && v >= 0) &&
-      Object.values(shares).reduce((s, v) => s + BigInt(v), 0n) === a,
-    "Exact shares must equal the expense total",
-  );
-  return shares as Record<string, number>;
-}
 export function authorize(
   t: Trip,
   actor: string,
@@ -292,47 +236,6 @@ export function balances(t: Trip) {
       );
     return { ...m, paid, used, net, outstanding };
   });
-}
-export function settlement(rows: { id: string; outstanding: number }[]) {
-  const r = rows
-      .filter((x) => x.outstanding)
-      .sort((a, b) => a.id.localeCompare(b.id)),
-    exact = r.length <= 8,
-    memo = new Map<string, Transfer[]>();
-  function solve(v: number[]): Transfer[] {
-    const key = v.join(",");
-    if (memo.has(key)) return memo.get(key)!;
-    const debt = v
-        .map((x, i) => ({ x, i }))
-        .filter((a) => a.x < 0)
-        .sort((a, b) => a.x - b.x),
-      credit = v
-        .map((x, i) => ({ x, i }))
-        .filter((a) => a.x > 0)
-        .sort((a, b) => b.x - a.x);
-    if (!debt.length) return [];
-    let best: Transfer[] | undefined;
-    for (const d of debt)
-      for (const c of credit) {
-        const n = Math.min(-d.x, c.x),
-          next = [...v];
-        next[d.i] += n;
-        next[c.i] -= n;
-        const plan = [
-          { from: r[d.i].id, to: r[c.i].id, amount: n },
-          ...solve(next),
-        ];
-        if (!best || plan.length < best.length) best = plan;
-        if (!exact || best.length === Math.max(debt.length, credit.length)) {
-          memo.set(key, best);
-          return best;
-        }
-      }
-    check(best, "Unbalanced ledger");
-    memo.set(key, best);
-    return best;
-  }
-  return { exact, plan: solve(r.map((x) => x.outstanding)) };
 }
 export function confirmPayment(
   t: Trip,
