@@ -20,7 +20,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
-    "framer-motion": "^15.0.1",
+    "framer-motion": "^15.0.2",
     "gsap": "^3.15.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.88.0",
